@@ -1,13 +1,20 @@
 [maxscale]
 threads           = auto
-log_augmentation  = 1
-ms_timestamp      = 1
-syslog            = 1
 admin_host        = 0.0.0.0
 admin_port        = 58989
 admin_auth        = 1
 admin_enabled     = 1
 admin_secure_gui  = false
+
+# Logging configuration
+log_info          = false
+log_notice        = true
+log_warning       = true
+log_debug         = false
+maxlog            = true
+log_augmentation  = 0
+ms_timestamp      = 1
+syslog            = 0
 
 ########################
 # Server list
