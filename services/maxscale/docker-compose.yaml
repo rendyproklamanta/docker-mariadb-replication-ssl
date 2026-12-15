@@ -23,6 +23,11 @@ services:
       - 58989:58989
     networks:
       - mariadb-network
+    logging:
+      driver: json-file
+      options:
+        max-size: "50m"
+        max-file: "3"
 
 networks:
   mariadb-network:

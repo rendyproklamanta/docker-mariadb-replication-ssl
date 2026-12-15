@@ -4,7 +4,13 @@
 echo -e "${YELLOW}**** Create log maxscale ****${NC}"
 sudo mkdir -p /var/log/maxscale
 sudo touch /var/log/maxscale/maxscale.log
-sudo chmod -R 777 /var/log/maxscale/maxscale.log 
+sudo chmod -R 777 /var/log/maxscale/maxscale.log
+
+# Log rotation (checked hourly so maxsize is enforced within the day)
+echo -e "${YELLOW}**** Setup logrotate maxscale ****${NC}"
+sudo install -o root -g root -m 0644 $SERVICE_DIR/maxscale/logrotate/maxscale /etc/logrotate.d/maxscale
+echo "0 * * * * root /usr/sbin/logrotate /etc/logrotate.d/maxscale" | sudo tee /etc/cron.d/maxscale-logrotate > /dev/null
+sudo chmod 0644 /etc/cron.d/maxscale-logrotate
 
 # Replace text
 echo -e "${YELLOW}**** Replace maxscale password ****${NC}"

@@ -1,0 +1,14 @@
+/var/log/maxscale/*.log {
+    daily
+    maxsize 200M
+    rotate 7
+    missingok
+    notifempty
+    compress
+    delaycompress
+    dateext
+    dateformat -%Y%m%d-%H%M%S
+    # MaxScale runs inside a container and keeps the file open:
+    # copy then truncate in place so no signal/restart is needed
+    copytruncate
+}

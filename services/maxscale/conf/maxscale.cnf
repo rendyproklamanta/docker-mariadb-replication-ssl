@@ -15,6 +15,9 @@ maxlog            = true
 log_augmentation  = 0
 ms_timestamp      = 1
 syslog            = 0
+# Throttle repeated error/warning messages: if the same message is logged
+# 5 times within 1s, suppress it for 5 minutes (prevents log flooding)
+log_throttling    = 5, 1000ms, 300000ms
 
 ########################
 # Server list
