@@ -7,7 +7,7 @@
 #   JOBS=2 KEEP=1 ./tests/failover-test.sh   labs running at the same time / keep the labs for inspection
 
 REPO=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
-SCENARIOS="rejoin outdated_slave unapplied last_seconds unconfirmed unconfirmed_ddl diverged expired partition purged cold_start restart_stack
+SCENARIOS="rejoin outdated_slave unapplied last_seconds unconfirmed unconfirmed_ddl diverged expired partition frozen purged cold_start restart_stack
   first_start empty_start slow_copy_start slow_start new_maxscale forgotten_master started_twice damaged_start
   stopped_slave lost_disk lost_master reinstalled short_history other_history damaged crash_loop broken_setup events
   missed_events old_events interrupted cut_copy promoted source_died lost_source last_copy slow_dns
@@ -278,6 +278,15 @@ partition() {   # the master never crashes, it is only cut off, and keeps writin
   check "old master is read-only" [ "$(node_sql master 'select @@read_only')" = 1 ]
   check "all databases are the same" within 15 same_data
   check "the transaction only the old master had is saved" eval 'orphans master | grep -q "only on old master"'
+}
+
+frozen() {   # the master does not answer anymore, but its connections stay open. Stopping replication on the slave takes long then
+  seed; within 10 same_data; command docker pause "$LAB-mariadb_master" > /dev/null; SECONDS=0
+  check "slave takes over" within 75 active slave1; echo "        after $SECONDS seconds"
+  check "at the first attempt" eval '! grep -q "Failover .* failed" "$W/log/maxscale.log"'
+  app "insert into app1.t(v) values('after failover')"; command docker unpause "$LAB-mariadb_master" > /dev/null
+  check "master comes back as a slave" within 60 replicates master
+  check "all databases are the same" within 15 same_data
 }
 
 purged() {   # the master was away for so long that the binlogs it needs are gone

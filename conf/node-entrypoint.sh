@@ -87,7 +87,8 @@ slave_status() { STATUS=$(sql 'show all slaves status\G' --column-names); }
 field() { sed -n "s/^ *$1: *//p" <<<"$STATUS" | head -n1; }
 
 stopped() {   # replication was stopped by a command, not by an error
-  [ "$(field Slave_SQL_Running)" = No ] && [ "$(field Last_SQL_Errno)" = 0 ]
+  # The IO thread needs seconds to stop when the master does not answer. Until then a failover of MaxScale is still busy
+  [ "$(field Slave_SQL_Running)" = No ] && [ "$(field Last_SQL_Errno)" = 0 ] && [ "$(field Slave_IO_Running)" = No ]
 }
 
 received() { echo "$(sql 'select @@gtid_current_pos'),$(field Gtid_IO_Pos)"; }
@@ -394,7 +395,7 @@ replace_damaged() {   # for a server that does not start, or crashes soon after.
 }
 
 watch_server() {   # returns when mariadbd has stopped
-  local state read_only events gtid waiting events_enabled master complete reason restarted requested active=0 alone=0 failures=0 healthy=0
+  local state read_only events gtid waiting events_enabled master complete reason restarted requested active=0 alone=0 halted=0 failures=0 healthy=0
   READY=
   while kill -0 "$SERVER" 2>/dev/null; do
     pause $CHECK_INTERVAL
@@ -427,6 +428,7 @@ watch_server() {   # returns when mariadbd has stopped
     if [ -z "$master" ]; then
       # MaxScale promotes a slave when it is trying to connect to the master that is gone
       alone=$((alone + 1))
+      stopped && halted=$((halted + 1)) || halted=0
       if [ $SECONDS -ge "${complete:-0}" ] && outdated; then
         HELD=1; sql 'stop all slaves io_thread'
         [ $((alone % 100)) != 1 ] || log "WARNING: $(cut -d' ' -f1 "$POSITION") has transactions this node never received, waiting for it." \
@@ -434,8 +436,8 @@ watch_server() {   # returns when mariadbd has stopped
       elif [ -n "$HELD" ] && [ $((SECONDS - READY)) -lt $PATIENCE ]; then
         # This node can lack transactions that were confirmed in the last seconds before it went down. Nobody has written that down
         [ $alone != 5 ] || [ -z "$STATUS" ] || log "waiting up to $PATIENCE seconds for the last active master, it can have newer data"
-      elif [ $alone -ge 5 ] && { [ -n "$HELD" ] || stopped; }; then   # stopped: by a failover that did not finish
-        HELD= alone=0; sql 'start all slaves'
+      elif [ $alone -ge 5 ] && { [ -n "$HELD" ] || [ $halted -ge 5 ]; }; then   # stopped: by a failover that did not finish
+        HELD= alone=0 halted=0; sql 'start all slaves'
       fi
       continue
     fi

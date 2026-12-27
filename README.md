@@ -151,7 +151,7 @@ All of this happens by itself, there is no script to run:
 
 | Situation | What happens |
 | --- | --- |
-| The master goes down | After about 15 seconds the slave becomes the active master |
+| The master goes down | After about 15 seconds the slave becomes the active master. When the master does not crash but freezes, or its network drops everything, this takes about 45 seconds |
 | The old master comes back | It starts read-only, follows the active master and catches up |
 | It can not catch up, because its GTID differs or the binlogs it needs are gone | It saves the transactions that only it has to a file, then copies all databases from the active master |
 | Its server does not start anymore, because a crash has damaged the files | It copies all databases from the active master. The damaged files stay in the folder `.replaced` of its data directory |
