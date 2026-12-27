@@ -6,22 +6,27 @@ services:
     deploy:
       replicas: 1
       update_config:
-        order: start-first
+        order: stop-first
         delay: 1s
       restart_policy:
-        condition: on-failure
+        condition: any
         delay: 5s
-        window: 120s
-        max_attempts: 2
       # resources:
       #   limits:
       #     cpus: "0.5"
       #     memory: "512M"
     secrets:
       - db_master_paswd
+    sysctls:
+      net.ipv4.tcp_retries2: 5 # Notice after 13 seconds that a node is gone, not after 15 minutes. Until then the master accepts no new clients
     environment:
       TZ: Asia/Jakarta
+      RES_OPTIONS: "timeout:1 attempts:1" ## a stopped node has no DNS name, do not wait for it
       MARIADB_ROOT_PASSWORD_FILE: "/run/secrets/db_master_paswd"
+      NODE_NAME: "mariadb_master"
+      NODE_PEERS: "mariadb_slave1:3302" ## host:port of the other nodes, separated by a space
+      NODE_BOOTSTRAP: "true" ## creates the databases of a new cluster, only one node may do this
+    entrypoint: ["/bin/bash", "/usr/local/bin/node-entrypoint.sh"]
     command:
       - --port=3301
       - --server-id=1
@@ -36,12 +41,20 @@ services:
       - SECURE_DIR_SET/initdb:/docker-entrypoint-initdb.d
       - SECURE_DIR_SET/conf/mysql.cnf:/etc/mysql/conf.d/mysql.cnf
       - SECURE_DIR_SET/conf/client.cnf:/etc/mysql/mariadb.cnf.d/client.cnf
-      - SECURE_DIR_SET/tls:/etc/my.cnf.d/tls
+      - SECURE_DIR_SET/conf/repl.cnf:/etc/mysql/repl.cnf
+      - SECURE_DIR_SET/conf/node-entrypoint.sh:/usr/local/bin/node-entrypoint.sh
+      - BACKUP_DIR_SET:/backup SHARED_VOLUME_SET
+      - SECURE_DIR_SET/tls/ca-cert.pem:/etc/my.cnf.d/tls/ca-cert.pem
+      - SECURE_DIR_SET/tls/client-cert.pem:/etc/my.cnf.d/tls/client-cert.pem
+      - SECURE_DIR_SET/tls/client-key.pem:/etc/my.cnf.d/tls/client-key.pem
+      - SECURE_DIR_SET/tls/master-server-cert.pem:/etc/my.cnf.d/tls/master-server-cert.pem
+      - SECURE_DIR_SET/tls/master-server-key.pem:/etc/my.cnf.d/tls/master-server-key.pem
       - SECURE_DIR_SET/encryption:/etc/mysql/encryption
     # ports:
     #   - 3301:3301
     networks:
       - mariadb-network
+    stop_grace_period: 1m
 
 secrets:
   db_master_paswd:

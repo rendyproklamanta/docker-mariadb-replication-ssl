@@ -27,9 +27,6 @@ sudo docker swarm init
 sudo docker network create --driver overlay mariadb-network
 sudo docker network create --driver overlay traefik-network
 
-# Stopping all services
-sudo docker stack rm mariadb
-
 # CLONE : Check if the destination file/directory is exists (mariadb)
 if [ -e "$BASE_DIR" ]; then
    echo "Error: Destination '$BASE_DIR' already exists. Move operation aborted. (OK)"
@@ -46,8 +43,8 @@ sudo chattr -R -a $SECURE_DIR
 # Create Directory
 echo -e "${YELLOW}**** Creating directory ****${NC}"
 sudo mkdir -p $DATA_DIR && sudo chmod -R 755 $DATA_DIR
-sudo mkdir -p $BACKUP_DIR && sudo chmod -R 755 $BACKUP_DIR
-sudo mkdir -p $SECURE_DIR && sudo chmod -R 755 $SECURE_DIR
+sudo mkdir -p $BACKUP_DIR && sudo chmod 700 $BACKUP_DIR # All data, only for root
+sudo mkdir -p $SECURE_DIR && sudo chmod 700 $SECURE_DIR # Passwords and keys, only for root
 sudo mkdir -p $SERVICE_ALT_DIR && sudo chmod -R 755 $SERVICE_ALT_DIR
 
 # Create Directory MariaDB Log
@@ -97,6 +94,16 @@ source $SECURE_DIR/env/global/global-env.sh
 source $SECURE_DIR/env/master/master-env.sh
 source $SECURE_DIR/env/slave1/slave1-env.sh
 
+# Stopping all services
+echo -e "${YELLOW}**** Stopping all services ****${NC}"
+source $BASE_DIR/scripts/active-master.sh
+ACTIVE_MASTER=${ACTIVE_MASTER:-$(find_active_master)} # The active master stays the same after the restart
+sudo docker stack rm mariadb
+for i in {1..90}; do
+   [ -z "$(sudo docker ps -q -f "label=com.docker.stack.namespace=mariadb")" ] && break
+   sleep 1
+done
+
 ### !!IF YOUR TLS/SSL EXPIRED!!
 ### -----------------------------------------------------
 ### Generate a new one by uncomment below and do sudo ./start again
@@ -141,34 +148,28 @@ cd $SECURE_DIR/tls && source $SECURE_DIR/tls/generate-client.sh
 
 
 ### DEPLOY NODES =====================================================================
+# In a new cluster the master starts alone and creates the databases. Later the nodes do not wait for each other:
+# one that is damaged must not keep the other one down
+
 # Deploy master
 echo -e "${YELLOW}**** Deploy container ${HOST_MASTER} ****${NC}"
 source $SECURE_DIR/env/master/master-secret.sh
 cd $SECURE_DIR/tls && source $SECURE_DIR/tls/generate-master.sh
 sudo mkdir -p $DATA_DIR/master && sudo chmod -R 755 $DATA_DIR/master  # Create directory data
-sudo docker stack deploy --compose-file $NODES_DIR/master/docker-compose.yaml --detach=false mariadb
-cd $BASE_DIR/scripts && sudo chmod +x healthcheck.sh && set -k && sudo -E ./healthcheck.sh host="$HOST_MASTER" user="root" pass="$MASTER_ROOT_PASSWORD"
+sudo docker stack deploy --compose-file $NODES_DIR/master/docker-compose.yaml --detach=$CLUSTER_EXISTS mariadb
 
 # Deploy slave1
 echo -e "${YELLOW}**** Deploy container ${HOST_SLAVE1} ****${NC}"
 source $SECURE_DIR/env/slave1/slave1-secret.sh
 cd $SECURE_DIR/tls && source $SECURE_DIR/tls/generate-slave1.sh
 sudo mkdir -p $DATA_DIR/slave1 && sudo chmod -R 755 $DATA_DIR/slave1  # Create directory data
-sudo docker stack deploy --compose-file $NODES_DIR/slave1/docker-compose.yaml --detach=false mariadb
-cd $BASE_DIR/scripts && sudo chmod +x healthcheck.sh && set -k && sudo -E ./healthcheck.sh host="$HOST_SLAVE1" user="root" pass="$SLAVE1_ROOT_PASSWORD"
-
-# Resync replication
-echo -e "${YELLOW}**** Start replication ****${NC}"
-# Sync slave to master
-cd $BASE_DIR/scripts && sudo chmod +x replica.sh && set -k && sudo -E ./replica.sh master_host="$HOST_MASTER" master_port="$PORT_MASTER" master_pass="$MASTER_ROOT_PASSWORD" host="$HOST_SLAVE1" user="root" pass="$SLAVE1_ROOT_PASSWORD"
-# Sync master to slave (if master down)
-cd $BASE_DIR/scripts && sudo chmod +x replica.sh && set -k && sudo -E ./replica.sh master_host="$HOST_SLAVE1" master_port="$PORT_SLAVE1" master_pass="$SLAVE1_ROOT_PASSWORD" host="$HOST_MASTER" user="root" pass="$MASTER_ROOT_PASSWORD"
+sudo docker stack deploy --compose-file $NODES_DIR/slave1/docker-compose.yaml --detach=$CLUSTER_EXISTS mariadb
 
 
 ### DEPLOY SERVICES ===================================================================
 echo '**** Deploy services ****'
 
-# Deploy MaxScale
+# Deploy MaxScale. It connects the slave to the active master
 echo -e "${YELLOW}**** Deploy maxscale container ****${NC}"
 cd $SECURE_DIR/tls && source $SECURE_DIR/tls/generate-maxscale.sh
 source $SERVICE_DIR/maxscale/init.sh

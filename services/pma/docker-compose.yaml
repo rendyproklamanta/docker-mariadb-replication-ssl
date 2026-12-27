@@ -15,7 +15,9 @@ services:
     ports: ## <== Commented if using domain name
       - 8000:80 ## <== Commented if using domain name
     volumes:
-      - SECURE_DIR_SET/tls:/etc/phpmyadmin/tls
+      - SECURE_DIR_SET/tls/ca-cert.pem:/etc/phpmyadmin/tls/ca-cert.pem
+      - SECURE_DIR_SET/tls/client-cert.pem:/etc/phpmyadmin/tls/client-cert.pem
+      - SECURE_DIR_SET/tls/client-key.pem:/etc/phpmyadmin/tls/client-key.pem
       - ./config.user.inc.php:/etc/phpmyadmin/config.user.inc.php
     deploy:
       replicas: 1

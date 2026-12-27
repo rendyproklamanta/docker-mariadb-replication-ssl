@@ -6,6 +6,9 @@ admin_auth        = 1
 admin_enabled     = 1
 admin_secure_gui  = false
 
+# This file is the configuration, changes made in the GUI are temporary
+load_persisted_configs = false
+
 # Logging configuration
 log_info          = false
 log_notice        = true
@@ -25,8 +28,8 @@ address           = mariadb_master
 port              = 3301
 protocol          = MariaDBBackend
 ssl               = true
-ssl_cert          = /etc/maxscale/tls/client-cert.pem
-ssl_key           = /etc/maxscale/tls/client-key.pem
+ssl_cert          = /etc/maxscale/tls/maxscale-cert.pem
+ssl_key           = /etc/maxscale/tls/maxscale-key.pem
 ssl_ca            = /etc/maxscale/tls/ca-cert.pem
 
 [server2]
@@ -35,8 +38,8 @@ address           = mariadb_slave1
 port              = 3302
 protocol          = MariaDBBackend
 ssl               = true
-ssl_cert          = /etc/maxscale/tls/client-cert.pem
-ssl_key           = /etc/maxscale/tls/client-key.pem
+ssl_cert          = /etc/maxscale/tls/maxscale-cert.pem
+ssl_key           = /etc/maxscale/tls/maxscale-key.pem
 ssl_ca            = /etc/maxscale/tls/ca-cert.pem
 
 
@@ -52,8 +55,23 @@ password          = MAXSCALE_PASSWORD_SET
 auto_failover     = 1
 auto_rejoin       = true
 failcount         = 5
-verify_master_failure    = true
-enforce_read_only_slaves = 1
+verify_master_failure     = true
+enforce_read_only_servers = true
+enforce_writable_master   = true
+enforce_simple_topology   = true
+
+# Stopping replication on the new master takes as long as the slave is still trying to reach the old one.
+# When this timeout is shorter, the failover fails and MaxScale does not try again
+backend_read_timeout      = 15s
+
+# Remember the active master after a restart, no matter how long it takes
+journal_max_age           = 87600h
+
+# How a node is connected to the active master. Without this the user of the monitor is used, without SSL
+replication_user           = repl
+replication_password       = REPL_PASSWORD_SET
+replication_master_ssl     = true
+replication_custom_options = MASTER_SSL_CA='/etc/my.cnf.d/tls/ca-cert.pem', MASTER_SSL_CERT='/etc/my.cnf.d/tls/client-cert.pem', MASTER_SSL_KEY='/etc/my.cnf.d/tls/client-key.pem', MASTER_SSL_VERIFY_SERVER_CERT=1, MASTER_CONNECT_RETRY=3
 
 
 #########################

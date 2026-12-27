@@ -29,7 +29,9 @@ services:
       MYSQL_SSL_OPTS: "--ssl-ca=/etc/my.cnf.d/tls/ca-cert.pem --ssl-cert=/etc/my.cnf.d/tls/client-cert.pem --ssl-key=/etc/my.cnf.d/tls/client-key.pem"
     volumes:
       - BACKUP_DIR_SET:/backup SHARED_VOLUME_SET
-      - SECURE_DIR_SET/tls:/etc/my.cnf.d/tls
+      - SECURE_DIR_SET/tls/ca-cert.pem:/etc/my.cnf.d/tls/ca-cert.pem
+      - SECURE_DIR_SET/tls/client-cert.pem:/etc/my.cnf.d/tls/client-cert.pem
+      - SECURE_DIR_SET/tls/client-key.pem:/etc/my.cnf.d/tls/client-key.pem
     networks:
       - mariadb-network
 

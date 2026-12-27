@@ -2,25 +2,39 @@ version: "3.8"
 
 services:
   maxscale:
-    image: mariadb/maxscale:latest
+    image: mariadb/maxscale:24.02.9-2 # an exact version, a new one does not remember the active master
     deploy:
       replicas: 1
       update_config:
-        order: start-first
+        order: stop-first
         delay: 1s
       restart_policy:
-        condition: on-failure
+        condition: any
         delay: 5s
-        window: 120s
-        max_attempts: 2
+    environment:
+      RES_OPTIONS: "timeout:1 attempts:1" ## a stopped node has no DNS name, do not wait for it
+    # MaxScale looks up the addresses of the nodes only once a minute, so give them time to start first. A node that is down
+    # has no address: when one node is known, wait only 15 seconds for the other one
+    command:
+      - /bin/bash
+      - -c
+      - |
+        wait_for_nodes() { # wait_for_nodes <number> <seconds>
+          end=$$((SECONDS + $$2))
+          until [ $$(getent hosts mariadb_master mariadb_slave1 | wc -l) -ge $$1 ] || [ $$SECONDS -ge $$end ]; do sleep 1; done
+        }
+        wait_for_nodes 1 30; wait_for_nodes 2 15; maxscale-start && monit -I
     volumes:
       - SECURE_DIR_SET/conf/maxscale/maxscale.cnf:/etc/maxscale.cnf
       - SECURE_DIR_SET/conf/maxscale/blacklist-rules.txt:/etc/maxscale/blacklist-rules.txt
-      - SECURE_DIR_SET/tls:/etc/maxscale/tls
+      - SECURE_DIR_SET/tls/ca-cert.pem:/etc/maxscale/tls/ca-cert.pem
+      - SECURE_DIR_SET/tls/maxscale-cert.pem:/etc/maxscale/tls/maxscale-cert.pem
+      - SECURE_DIR_SET/tls/maxscale-key.pem:/etc/maxscale/tls/maxscale-key.pem
+      - DATA_DIR_SET/maxscale:/var/lib/maxscale # remembers the active master
       - /var/log/maxscale:/var/log/maxscale
     ports:
       - MAXSCALE_PORT_SET:MAXSCALE_PORT_SET
-      - 58989:58989
+      # Never publish 58989 here: who can log in there controls all databases. Service "gui" does it with https and basic auth
     networks:
       - mariadb-network
     logging:
@@ -28,6 +42,30 @@ services:
       options:
         max-size: "50m"
         max-file: "3"
+
+  # The web GUI of MaxScale on https://IP:58989. Its settings come from init.sh
+  gui:
+    image: traefik:v2.11
+    deploy:
+      replicas: 1
+      update_config:
+        order: stop-first
+        delay: 1s
+      restart_policy:
+        condition: any
+        delay: 5s
+    command:
+      - --entrypoints.gui.address=:58989
+      - --providers.file.filename=/etc/gui/traefik.yaml
+      - --providers.file.watch=false
+      - --global.checknewversion=false
+      - --global.sendanonymoususage=false
+    volumes:
+      - SECURE_DIR_SET/gui:/etc/gui:ro
+    ports:
+      - 58989:58989
+    networks:
+      - mariadb-network
 
 networks:
   mariadb-network:
