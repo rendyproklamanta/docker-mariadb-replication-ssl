@@ -41,8 +41,7 @@ prepare() {
   find "$W" -type f -exec sed -i 's/\r$//' {} +   # a working copy on Windows has CRLF
   sed -i '/^version:/d' "$W"/{nodes,services}/*/docker-compose.yaml
   sed -i "s|/var/log/maxscale/|$W/log/|" "$W/scripts/active-master.sh"
-  mkdir -p "$SECURE_DIR" "$W/log"; touch "$W"/log/{general,slow,maxscale}.log; chmod -R 777 "$W/log"
-  mv "$W/env" "$W/encryption" "$W/tls" "$SECURE_DIR/"
+  mkdir -p "$SECURE_DIR"/{env/{global,master,slave1},encryption,tls} "$W/log"; touch "$W"/log/{general,slow,maxscale}.log; chmod -R 777 "$W/log"
   cp -r "$W/conf" "$SECURE_DIR/conf"
 
   # Same placeholders as mariadb-start.sh, but named volumes instead of host directories
@@ -50,14 +49,14 @@ prepare() {
     s|SECURE_DIR_SET|$SECURE_DIR|g; s| SHARED_VOLUME_SET||g; s|- /var/log/[a-z]*:|- $W/log:|g" {} +
   sed -i 's/^\(innodb_buffer_pool_size *=\).*/\1 128M/; s/^\(innodb_log_file_size *=\).*/\1 64M/' "$SECURE_DIR/conf/mysql.cnf"
 
-  source "$SECURE_DIR/env/global/global-env.sh"
-  source "$SECURE_DIR/env/master/master-env.sh"
-  source "$SECURE_DIR/env/slave1/slave1-env.sh"
+  source "$W/env/global/global-env.sh"
+  source "$W/env/master/master-env.sh"
+  source "$W/env/slave1/slave1-env.sh"
   export -n BASH_ENV; YELLOW= NC=
   source "$W/scripts/initdb.sh"
   update-ca-certificates() { :; }
-  (cd "$SECURE_DIR/encryption" && source ./generate.sh
-   cd "$SECURE_DIR/tls" && for cert in ca client master slave1 maxscale; do source ./generate-$cert.sh; done) &> "$W/log/certs.log"
+  (cd "$SECURE_DIR/encryption" && source "$W/encryption/generate.sh"
+   cd "$SECURE_DIR/tls" && for cert in ca client master slave1 maxscale; do source "$W/tls/generate-$cert.sh"; done) &> "$W/log/certs.log"
   mkdir -p "$SECURE_DIR/conf/maxscale"
   sed "s|MAXSCALE_PASSWORD_SET|$MAXSCALE_PASSWORD|g; s|MAXSCALE_PORT_SET|$MAXSCALE_PORT|g; s|REPL_PASSWORD_SET|$REPL_PASSWORD|g" \
     "$SERVICE_DIR/maxscale/conf/maxscale.cnf" > "$SECURE_DIR/conf/maxscale/maxscale.cnf"

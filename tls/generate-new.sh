@@ -1,7 +1,6 @@
 #!/bin/bash
+# Run it in the directory of the certificates, it replaces all of them there
 
-set -k && sudo -E ./generate-ca.sh generate_new=true
-set -k && sudo -E ./generate-client.sh generate_new=true
-set -k && sudo -E ./generate-master.sh generate_new=true
-set -k && sudo -E ./generate-slave1.sh generate_new=true
-set -k && sudo -E ./generate-maxscale.sh generate_new=true
+for cert in ca client master slave1 maxscale; do
+   sudo generate_new=true bash "$(dirname "${BASH_SOURCE[0]}")/generate-$cert.sh"
+done

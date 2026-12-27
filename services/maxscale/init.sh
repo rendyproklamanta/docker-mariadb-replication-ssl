@@ -27,7 +27,7 @@ else
    random_password() { tr -dc 'A-Za-z0-9' < /dev/urandom | head -c32; }
    MAXSCALE_ADMIN_USERNAME=admin
    MAXSCALE_ADMIN_PASSWORD=$(random_password)
-   MAXSCALE_GUI_AUTH_USERNAME=gui
+   MAXSCALE_GUI_AUTH_USERNAME=max_gui
    MAXSCALE_GUI_AUTH_PASSWORD=$(random_password)
 fi
 sudo tee "$GUI_ENV" > /dev/null <<EOF
@@ -45,7 +45,7 @@ sudo tee "$DATA_DIR/maxscale/passwd" > /dev/null <<EOF
 EOF
 sudo chown 997:995 "$DATA_DIR/maxscale/passwd" && sudo chmod 600 "$DATA_DIR/maxscale/passwd" # user maxscale in the container
 # Its own certificate, because there is no domain. Browsers do not like one that is valid for longer than 825 days
-GUI_DIR="$SECURE_DIR/gui"
+GUI_DIR="$SECURE_DIR/maxscale_gui"
 sudo mkdir -p "$GUI_DIR"
 if ! sudo openssl x509 -in "$GUI_DIR/cert.pem" -noout -checkend $((90 * 86400)) &> /dev/null; then
    GUI_NAMES=$(for ip in $(hostname -I 2> /dev/null); do printf ',IP:%s' "$ip"; done)

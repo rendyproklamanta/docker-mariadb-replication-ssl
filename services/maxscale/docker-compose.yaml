@@ -61,7 +61,7 @@ services:
       - --global.checknewversion=false
       - --global.sendanonymoususage=false
     volumes:
-      - SECURE_DIR_SET/gui:/etc/gui:ro
+      - SECURE_DIR_SET/maxscale_gui:/etc/gui:ro
     ports:
       - 58989:58989
     networks:

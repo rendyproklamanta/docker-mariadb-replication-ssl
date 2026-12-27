@@ -206,6 +206,8 @@ sudo chmod +x /etc/init.d/mariadb-start.sh
 sudo /etc/init.d/mariadb-start.sh
 ```
 
+The scripts in `/etc/secure/mariadb/env`, `tls` and `encryption` are not used anymore, they now run from the repo. The passwords, keys and certificates stay. If you have changed one of those scripts, it is kept as `.sh.old` and the output ends with a warning: make the same change in your repo.
+
 The databases are down while the services restart. The active master keeps its data, the other node then makes a full copy once.
 
 If both nodes have transactions the other one never received, and the log of MaxScale does not prove which node your applications have used, the script stops and asks. The databases stay read-only until you run it again with the command it prints.
